@@ -320,19 +320,24 @@ Run the same standard suite used by CI against the committed model:
 
 ```bash
 # Linux / macOS
-TELCO_MODEL_URI=model python -m pytest -v --ignore=tests/test_pipeline_smoke.py
+TELCO_MODEL_URI=model ./.venv/bin/python -m pytest -v --ignore=tests/integration/test_pipeline_smoke.py
 ```
 
 ```powershell
 # Windows PowerShell
 $env:TELCO_MODEL_URI = 'model'
-python -m pytest -v --ignore=tests/test_pipeline_smoke.py
+.\.venv\Scripts\python.exe -m pytest -v --ignore=tests/integration/test_pipeline_smoke.py
 ```
 
 Run the real orchestration smoke test separately:
 
 ```bash
-python -m pytest tests/test_pipeline_smoke.py -v -s
+./.venv/bin/python -m pytest tests/integration/test_pipeline_smoke.py -v -s
+```
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_pipeline_smoke.py -v -s
 ```
 
 ## Technical Highlights

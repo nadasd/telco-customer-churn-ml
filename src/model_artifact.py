@@ -15,7 +15,6 @@ from sklearn.preprocessing import FunctionTransformer
 
 from src.clean import clean_data
 
-
 ARTIFACT_VERSION = "1.0.0"
 REGISTERED_MODEL_NAME = "TelcoChurnXGBoost"
 PROBABILITY_COLUMN = "churn_probability"

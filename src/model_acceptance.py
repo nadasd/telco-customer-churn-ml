@@ -1,9 +1,8 @@
-from typing import Dict
 
 
 def check_model_acceptance(
-    metrics: Dict[str, float],
-    acceptance_config: Dict[str, float],
+    metrics: dict[str, float],
+    acceptance_config: dict[str, float],
 ) -> dict:
     """
     Apply model promotion rules.

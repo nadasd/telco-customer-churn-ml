@@ -33,7 +33,7 @@ def predict_customer(customer: CustomerInput) -> dict[str, float | int]:
 
     expected_columns = {"churn_probability", "churn_prediction"}
     if not isinstance(prediction_frame, pd.DataFrame):
-        raise RuntimeError("L'artefact n'a pas retourné un DataFrame.")
+        raise TypeError("L'artefact n'a pas retourné un DataFrame.")
 
     if not expected_columns.issubset(prediction_frame.columns):
         raise RuntimeError("La sortie de l'artefact ne respecte pas le contrat attendu.")

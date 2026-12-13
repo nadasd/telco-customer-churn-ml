@@ -1,6 +1,5 @@
 import great_expectations as gx
 
-
 REQUIRED_COLUMNS = [
     "gender",
     "seniorcitizen",
@@ -103,7 +102,9 @@ def validate_data(df):
         data_source = context.data_sources.get(
             "telco_data_source"
         )
-    except Exception:
+    except KeyError as exc:
+        if exc.args != ("Could not find a datasource named 'telco_data_source'",):
+            raise
         data_source = context.data_sources.add_pandas(
             name="telco_data_source"
         )
@@ -116,7 +117,9 @@ def validate_data(df):
         data_asset = data_source.get_asset(
             "telco_data"
         )
-    except Exception:
+    except LookupError as exc:
+        if not exc.args or not exc.args[0].startswith('"telco_data" not found.'):
+            raise
         data_asset = data_source.add_dataframe_asset(
             name="telco_data"
         )
@@ -131,7 +134,9 @@ def validate_data(df):
                 "telco_batch"
             )
         )
-    except Exception:
+    except KeyError as exc:
+        if exc.args != ("BatchDefinition telco_batch not found",):
+            raise
         batch_definition = (
             data_asset.add_batch_definition_whole_dataframe(
                 "telco_batch"

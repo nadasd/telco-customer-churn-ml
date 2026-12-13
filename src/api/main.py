@@ -3,7 +3,6 @@ from fastapi import FastAPI, HTTPException, status
 from src.api.schemas import CustomerInput, PredictionResponse
 from src.api.service import get_model_uri, load_model, predict_customer
 
-
 app = FastAPI(
     title="Telco Customer Churn API",
     version="1.0.0",

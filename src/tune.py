@@ -8,9 +8,9 @@ def tune_model(
 ):
 
     import optuna
-    from xgboost import XGBClassifier
-    from sklearn.pipeline import Pipeline
     from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.pipeline import Pipeline
+    from xgboost import XGBClassifier
 
     search_space = optuna_config["search_space"]
     n_trials = optuna_config["n_trials"]

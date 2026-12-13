@@ -10,30 +10,23 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import hashlib
+import random
 import subprocess
 import tempfile
 
 import mlflow
 import mlflow.pyfunc
 import numpy as np
-import random
-
 from mlflow.models import ModelSignature
-from mlflow.types.schema import Schema, ColSpec
+from mlflow.types.schema import ColSpec, Schema
 
-from src.config import load_training_config
-from src.load_data import load_data
 from src.clean import clean_data
-from src.validate_data import validate_data
-from src.split_data import split_data
-from src.preprocess import create_preprocessor
-from src.tune import tune_model
-from src.train import train_model
-from src.select_threshold import select_threshold
+from src.config import load_training_config
 from src.evaluate import evaluate_model
-from src.model_validation import (
-    create_validation_artifacts,
-    evaluate_cv_stability,
+from src.load_data import load_data
+from src.model_acceptance import (
+    check_model_acceptance,
+    print_acceptance_report,
 )
 from src.model_artifact import (
     TelcoChurnArtifact,
@@ -42,10 +35,16 @@ from src.model_artifact import (
     build_raw_input_example,
     build_serving_pipeline,
 )
-from src.model_acceptance import (
-    check_model_acceptance,
-    print_acceptance_report,
+from src.model_validation import (
+    create_validation_artifacts,
+    evaluate_cv_stability,
 )
+from src.preprocess import create_preprocessor
+from src.select_threshold import select_threshold
+from src.split_data import split_data
+from src.train import train_model
+from src.tune import tune_model
+from src.validate_data import validate_data
 
 # ============================================================
 # Add project root to Python path
@@ -57,7 +56,6 @@ sys.path.append(
     )
 )
 
-from src.config import load_training_config
 
 config = load_training_config()
 seed = config["project"]["seed"]
@@ -74,8 +72,6 @@ tracking_uri = os.getenv(
 )
 mlflow.set_tracking_uri(tracking_uri)
 
-import random
-import numpy as np
 
 random.seed(seed)
 np.random.seed(seed)
@@ -85,22 +81,6 @@ np.random.seed(seed)
 # Imports
 # ============================================================
 
-from src.load_data import load_data
-from src.clean import clean_data
-from src.validate_data import validate_data
-from src.split_data import split_data
-from src.preprocess import create_preprocessor
-from src.tune import tune_model
-from src.train import train_model
-from src.select_threshold import select_threshold
-from src.evaluate import evaluate_model
-from src.model_artifact import (
-    TelcoChurnArtifact,
-    build_artifact_metadata,
-    build_raw_feature_schema,
-    build_raw_input_example,
-    build_serving_pipeline,
-)
 
 DATA_PATH = data_config["path"]
 MIN_PRECISION = threshold_config["minimum_precision"]

@@ -1,7 +1,7 @@
 import pandas as pd
+import pytest
 
 from src.split_data import split_data
-
 
 SPLIT_KWARGS = {
     "train_fraction": 0.70,
@@ -80,9 +80,9 @@ def test_split_data_preserves_class_distribution():
     df = make_dataset()
 
     (
-        X_train,
-        X_val,
-        X_test,
+        _X_train,
+        _X_val,
+        _X_test,
         y_train,
         y_val,
         y_test,
@@ -93,3 +93,32 @@ def test_split_data_preserves_class_distribution():
     assert abs(y_train.mean() - original_rate) <= 0.05
     assert abs(y_val.mean() - original_rate) <= 0.05
     assert abs(y_test.mean() - original_rate) <= 0.05
+
+
+def test_split_data_rejects_invalid_fraction_sum():
+    fractions = {
+        **SPLIT_KWARGS,
+        "validation_fraction": 0.20,
+        "test_fraction": 0.20,
+    }
+
+    with pytest.raises(ValueError, match="must sum to 1.0"):
+        split_data(make_dataset(), **fractions)
+
+
+@pytest.mark.parametrize(
+    ("train_fraction", "validation_fraction", "test_fraction"),
+    [(0.0, 0.85, 0.15), (-0.10, 0.90, 0.20)],
+)
+def test_split_data_rejects_non_positive_fractions(
+    train_fraction, validation_fraction, test_fraction
+):
+    fractions = {
+        **SPLIT_KWARGS,
+        "train_fraction": train_fraction,
+        "validation_fraction": validation_fraction,
+        "test_fraction": test_fraction,
+    }
+
+    with pytest.raises(ValueError, match="must be positive"):
+        split_data(make_dataset(), **fractions)

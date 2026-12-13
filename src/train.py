@@ -1,5 +1,4 @@
 import pandas as pd
-
 from xgboost import XGBClassifier
 
 from src.preprocess import create_preprocessor

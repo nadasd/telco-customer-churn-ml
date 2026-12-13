@@ -3,7 +3,6 @@ import pytest
 
 from src.select_threshold import select_threshold
 
-
 THRESHOLD_KWARGS = {
     "minimum": 0.05,
     "maximum": 0.50,

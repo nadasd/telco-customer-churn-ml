@@ -13,7 +13,6 @@ from src.model_artifact import (
     PROBABILITY_COLUMN,
 )
 
-
 SAMPLE_CUSTOMER = {
     "gender": "Female",
     "SeniorCitizen": 0,

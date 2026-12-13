@@ -7,7 +7,6 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
     PrecisionRecallDisplay,
@@ -19,16 +18,6 @@ from sklearn.metrics import (
 from sklearn.model_selection import cross_val_score
 from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
-import numpy as np
-
-from sklearn.metrics import (
-    ConfusionMatrixDisplay,
-    PrecisionRecallDisplay,
-    RocCurveDisplay,
-    f1_score,
-    precision_score,
-    recall_score,
-)
 
 
 def save_confusion_matrix(
