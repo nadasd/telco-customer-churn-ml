@@ -60,3 +60,5 @@ logs/
 Thumbs.db
 # Keep the deployable MLflow model artifact
 !model/python_model.pkl
+# Coverage reports
+coverage.xml

@@ -1,14 +1,17 @@
-﻿name: CI
+name: CI
 
 on:
   push:
     branches:
       - main
       - deploy/railway
+      - finalize-mlops
 
   pull_request:
     branches:
       - main
+      - deploy/railway
+      - finalize-mlops
 
 permissions:
   contents: read
@@ -16,11 +19,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Retrieve source code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -47,10 +52,21 @@ jobs:
       - name: Lint with Ruff
         run: python -m ruff check src tests scripts
 
+
+
       - name: Run tests
         env:
           TELCO_MODEL_URI: ${{ github.workspace }}/model
-        run: python -m pytest -v --ignore=tests/integration/test_pipeline_smoke.py
+          MLFLOW_TRACKING_URI: sqlite:///${{ runner.temp }}/mlflow-ci.db
+        run: python -m pytest -v --cov=src --cov=scripts --cov-report=xml:coverage.xml --ignore=tests/integration/test_pipeline_smoke.py
+
+      - name: SonarQube Cloud Analysis
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
 
       - name: Build API Docker image
         run: docker build -t telco-churn-api:ci .
