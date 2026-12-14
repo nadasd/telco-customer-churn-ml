@@ -17,6 +17,7 @@ import tempfile
 import mlflow
 import mlflow.pyfunc
 import numpy as np
+from mlflow import MlflowClient
 from mlflow.models import ModelSignature
 from mlflow.types.schema import ColSpec, Schema
 
@@ -35,6 +36,7 @@ from src.model_artifact import (
     build_raw_input_example,
     build_serving_pipeline,
 )
+from src.model_promotion import promote_registered_model
 from src.model_validation import (
     create_validation_artifacts,
     evaluate_cv_stability,
@@ -400,33 +402,6 @@ def main():
             print(f"{name}: {value:.4f}")
 
 
-        # ====================================================
-        # 12. Model acceptance gate
-        # ====================================================
-
-        print("\n12. Checking model acceptance...")
-
-        acceptance_config = config["acceptance"]
-
-        test_metrics = {
-            "precision": test_results["precision"],
-            "recall": test_results["recall"],
-            "f1": test_results["f1_score"],
-            "f1_gap": generalization_gaps["f1_train_minus_test"],
-        }
-
-        acceptance_result = check_model_acceptance(
-            test_metrics,
-            acceptance_config,
-        )
-
-        print_acceptance_report(acceptance_result)
-
-        if not acceptance_result["accepted"]:
-            raise RuntimeError(
-                "Model rejected: acceptance criteria not satisfied"
-            )
-
 
         # ====================================================
         # 10. Log validation metrics in MLflow
@@ -517,6 +492,63 @@ def main():
                 temp_dir,
                 artifact_path="model_validation",
             )
+
+        # ====================================================
+        # 12. Check model acceptance using VALIDATION metrics
+        # ====================================================
+
+        print("\n12. Checking model acceptance...")
+
+        acceptance_config = config["acceptance"]
+
+        validation_metrics = {
+            "precision": validation_results["precision"],
+            "recall": validation_results["recall"],
+            "f1": validation_results["f1_score"],
+            "f1_gap": generalization_gaps[
+                "f1_train_minus_validation"
+            ],
+        }
+
+        acceptance_result = check_model_acceptance(
+            validation_metrics,
+            acceptance_config,
+        )
+
+        print_acceptance_report(acceptance_result)
+
+
+        # Record model acceptance decision in MLflow
+        acceptance_status = (
+            "ACCEPTED"
+            if acceptance_result["accepted"]
+            else "REJECTED"
+        )
+
+        mlflow.set_tag(
+            "model_acceptance_status",
+            acceptance_status,
+        )
+
+        mlflow.set_tag(
+            "selection_metric",
+            acceptance_config["selection_metric"],
+        )
+
+        for name, passed in acceptance_result["checks"].items():
+            mlflow.set_tag(
+                f"acceptance_{name}",
+                str(passed).lower(),
+            )
+
+        if not acceptance_result["accepted"]:
+            print(
+                "\nModel rejected. "
+                "Metrics and validation artifacts are preserved in MLflow."
+            )
+            return results
+
+
         # ====================================================
         # 11. Log model in MLflow
         # ====================================================
@@ -586,6 +618,25 @@ def main():
             "Registered model version: "
             f"{model_info.registered_model_version}"
         )
+
+        registered_version = model_info.registered_model_version
+        if registered_version is None:
+            # The smoke test logs a real artifact without registering it.
+            mlflow.set_tag("promotion_status", "SKIPPED")
+            mlflow.set_tag("promotion_reason", "Model registration was disabled.")
+            print("Promotion skipped: model registration was disabled.")
+        else:
+            mlflow.set_tag("registered_model_version", str(registered_version))
+            promotion = promote_registered_model(
+                client=MlflowClient(tracking_uri=tracking_uri),
+                model_name=REGISTERED_MODEL_NAME,
+                version=registered_version,
+                selection_metric=acceptance_config["selection_metric"],
+            )
+            print("\nModel Promotion Report")
+            print("----------------------")
+            for name, value in promotion.items():
+                print(f"{name}: {value}")
 
 
         # ====================================================

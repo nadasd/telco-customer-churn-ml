@@ -205,6 +205,7 @@ def test_training_pipeline_smoke(
     mlflow.set_tracking_uri(
         smoke_tracking_uri
     )
+    monkeypatch.setattr(pipeline, "tracking_uri", smoke_tracking_uri)
     # --------------------------------------------------
     # 4. Reduce Optuna from 100 trials to 1
     # --------------------------------------------------
@@ -294,6 +295,7 @@ def test_training_pipeline_smoke(
         assert run["tags.dataset_source"]
         assert len(run["tags.dataset_sha256"]) == 64
         assert run["tags.git_commit"]
+        assert run["tags.promotion_status"] == "SKIPPED"
 
         # Keep scalar tracking consistent with the returned test evaluation.
         for name in ("accuracy", "precision", "recall", "f1_score"):

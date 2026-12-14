@@ -41,3 +41,14 @@ def test_clean_data_transforms_raw_telco_data():
 
     # Churn is encoded as binary
     assert cleaned["churn"].tolist() == [0, 1]
+
+
+def test_clean_data_preserves_frames_without_optional_columns():
+    raw = pd.DataFrame({"gender": [" Female ", " Male "]}, index=[7, 9])
+
+    cleaned = clean_data(raw)
+
+    assert cleaned.columns.tolist() == ["gender"]
+    assert cleaned["gender"].tolist() == ["female", "male"]
+    assert cleaned.index.tolist() == [0, 1]
+    assert raw.index.tolist() == [7, 9]

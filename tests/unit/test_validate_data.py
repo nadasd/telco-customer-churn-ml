@@ -1,5 +1,9 @@
-import pandas as pd
+from unittest.mock import Mock
 
+import pandas as pd
+import pytest
+
+import src.validate_data as validation_module
 from src.validate_data import validate_data
 
 
@@ -206,3 +210,34 @@ def test_validate_data_rejects_invalid_target(
     result = validate_data(df)
 
     assert result is False
+
+
+@pytest.mark.parametrize(
+    ("failure_point", "error"),
+    [
+        ("data_source", KeyError("Malformed data source configuration")),
+        ("data_asset", LookupError("Malformed data asset configuration")),
+        ("batch_definition", KeyError("Multiple keys for telco_batch found")),
+    ],
+)
+def test_validate_data_propagates_unrelated_lookup_errors(
+    monkeypatch, failure_point, error
+):
+    context = Mock()
+    data_source = context.data_sources.get.return_value
+    data_asset = data_source.get_asset.return_value
+    lookups = {
+        "data_source": context.data_sources.get,
+        "data_asset": data_source.get_asset,
+        "batch_definition": data_asset.get_batch_definition,
+    }
+    lookups[failure_point].side_effect = error
+    monkeypatch.setattr(validation_module.gx, "get_context", Mock(return_value=context))
+
+    with pytest.raises(type(error)) as caught:
+        validation_module.validate_data(pd.DataFrame())
+
+    assert caught.value is error
+    context.data_sources.add_pandas.assert_not_called()
+    data_source.add_dataframe_asset.assert_not_called()
+    data_asset.add_batch_definition_whole_dataframe.assert_not_called()

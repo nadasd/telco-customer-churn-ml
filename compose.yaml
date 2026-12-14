@@ -56,10 +56,15 @@
     image: telco-churn-api:1.0.0
 
     environment:
-      MODEL_URI: "/app/model"
+      MODEL_URI: "models:/TelcoChurnXGBoost@champion"
+      MLFLOW_TRACKING_URI: "http://mlflow:5000"
 
     ports:
       - "8000:8000"
+
+    depends_on:
+      mlflow:
+        condition: service_healthy
 
     healthcheck:
       test:
@@ -73,6 +78,7 @@
       timeout: 15s
       retries: 3
       start_period: 30s
+
   ui:
     build:
       context: .

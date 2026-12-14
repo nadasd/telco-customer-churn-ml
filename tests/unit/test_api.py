@@ -95,3 +95,27 @@ def test_predict_returns_503_when_service_fails(monkeypatch):
     assert response.json() == {
         "detail": "La prédiction est temporairement indisponible.",
     }
+
+
+def test_root_reports_documentation_path():
+    response = TestClient(app).get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "message": "Telco Customer Churn API",
+        "documentation": "/docs",
+    }
+
+
+def test_health_returns_503_when_model_cannot_load(monkeypatch):
+    monkeypatch.setenv("MODEL_URI", "models:/TelcoChurnXGBoost@champion")
+
+    def unavailable_model(_model_uri):
+        raise RuntimeError("Registry unavailable")
+
+    monkeypatch.setattr("src.api.main.load_model", unavailable_model)
+
+    response = TestClient(app).get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Le modèle n'est pas disponible."}

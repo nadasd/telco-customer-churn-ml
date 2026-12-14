@@ -60,3 +60,49 @@ def test_predict_customer_rejects_missing_prediction_columns(monkeypatch):
 
     with pytest.raises(RuntimeError, match="contrat attendu"):
         service.predict_customer(customer)
+
+
+@pytest.mark.parametrize("model_uri", ["model", "models:/TelcoChurnXGBoost/4"])
+def test_resolve_model_uri_leaves_concrete_uris_unchanged(model_uri):
+    assert service.resolve_model_uri(model_uri) == model_uri
+
+
+def test_resolve_model_uri_uses_registry_alias(monkeypatch):
+    registry = Mock()
+    registry.get_model_version_by_alias.return_value.version = "4"
+    client = Mock(return_value=registry)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "sqlite:///isolated.db")
+    monkeypatch.setattr(service, "MlflowClient", client)
+
+    resolved = service.resolve_model_uri("models:/TelcoChurnXGBoost@champion")
+
+    assert resolved == "models:/TelcoChurnXGBoost/4"
+    client.assert_called_once_with(tracking_uri="sqlite:///isolated.db")
+    registry.get_model_version_by_alias.assert_called_once_with(
+        name="TelcoChurnXGBoost", alias="champion"
+    )
+
+
+def test_load_model_re_resolves_alias_after_promotion(monkeypatch):
+    previous_tracking_uri = service.mlflow.get_tracking_uri()
+    registry = Mock()
+    registry.get_model_version_by_alias.return_value.version = "4"
+    loader = Mock(side_effect=[object(), object()])
+    monkeypatch.setattr(service, "MlflowClient", Mock(return_value=registry))
+    monkeypatch.setattr(service.mlflow.pyfunc, "load_model", loader)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "sqlite:///isolated.db")
+    service._load_cached_model.cache_clear()
+    try:
+        uri = "models:/TelcoChurnXGBoost@champion"
+        old_model = service.load_model(uri)
+        registry.get_model_version_by_alias.return_value.version = "5"
+        new_model = service.load_model(uri)
+
+        assert old_model is not new_model
+        assert [args.args[0] for args in loader.call_args_list] == [
+            "models:/TelcoChurnXGBoost/4",
+            "models:/TelcoChurnXGBoost/5",
+        ]
+    finally:
+        service._load_cached_model.cache_clear()
+        service.mlflow.set_tracking_uri(previous_tracking_uri)

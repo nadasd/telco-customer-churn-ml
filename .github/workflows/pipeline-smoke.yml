@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      - deploy/railway
+      - finalize-mlops
     paths:
       - "scripts/run_pipeline.py"
       - "configs/training.toml"
@@ -19,14 +21,18 @@ on:
       - "src/model_artifact.py"
       - "src/model_validation.py"
       - "src/model_acceptance.py"
+      - "src/model_promotion.py"
       - "src/load_data.py"
       - ".github/workflows/pipeline-smoke.yml"
       - "requirements*.txt"
       - "tests/integration/test_pipeline_smoke.py"
+      - "tests/integration/test_model_promotion_mlflow.py"
 
   push:
     branches:
       - main
+      - deploy/railway
+      - finalize-mlops
     paths:
       - "scripts/run_pipeline.py"
       - "configs/training.toml"
@@ -42,10 +48,12 @@ on:
       - "src/model_artifact.py"
       - "src/model_validation.py"
       - "src/model_acceptance.py"
+      - "src/model_promotion.py"
       - "src/load_data.py"
       - ".github/workflows/pipeline-smoke.yml"
       - "requirements*.txt"
       - "tests/integration/test_pipeline_smoke.py"
+      - "tests/integration/test_model_promotion_mlflow.py"
 
   workflow_dispatch:
 
@@ -77,5 +85,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Run pipeline smoke test
+        env:
+          MLFLOW_TRACKING_URI: sqlite:///${{ runner.temp }}/mlflow-smoke.db
         run: |
           python -m pytest tests/integration/test_pipeline_smoke.py -v -s

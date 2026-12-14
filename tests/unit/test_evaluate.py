@@ -74,3 +74,14 @@ def test_evaluate_model_uses_positive_class_threshold_and_expected_metrics():
 
     assert 0 <= results["roc_auc"] <= 1
     assert 0 <= results["pr_auc"] <= 1
+
+
+def test_evaluate_model_marks_auc_undefined_for_single_class():
+    features = np.array([[1.0], [2.0]])
+    model = RecordingModel(probabilities=np.array([[0.8, 0.2], [0.7, 0.3]]))
+
+    results = evaluate_model(model, features, np.array([0, 0]), threshold=0.5)
+
+    assert np.isnan(results["roc_auc"])
+    assert np.isnan(results["pr_auc"])
+    assert results["predicted_positive_rate"] == 0.0

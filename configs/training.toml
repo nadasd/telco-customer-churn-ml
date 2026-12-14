@@ -63,5 +63,5 @@ artifact_name = "model"
 minimum_precision = 0.40
 minimum_recall = 0.85
 minimum_f1 = 0.50
-maximum_f1_train_test_gap = 0.10
+maximum_f1_train_validation_gap = 0.10
 selection_metric = "f1"

@@ -1,35 +1,34 @@
 
-
 def check_model_acceptance(
-    metrics: dict[str, float],
+    validation_metrics: dict[str, float],
     acceptance_config: dict[str, float],
 ) -> dict:
     """
-    Apply model promotion rules.
+    Apply model acceptance rules using validation metrics.
 
     Rules:
-    - precision >= minimum_precision
-    - recall >= minimum_recall
-    - f1 >= minimum_f1
-    - train-test F1 gap <= maximum_f1_train_test_gap
+    - Precision >= minimum_precision
+    - Recall >= minimum_recall
+    - F1 >= minimum_f1
+    - Train-validation F1 gap <= maximum_f1_train_validation_gap
     """
 
     checks = {
         "precision": (
-            metrics["precision"]
+            validation_metrics["precision"]
             >= acceptance_config["minimum_precision"]
         ),
         "recall": (
-            metrics["recall"]
+            validation_metrics["recall"]
             >= acceptance_config["minimum_recall"]
         ),
         "f1": (
-            metrics["f1"]
+            validation_metrics["f1"]
             >= acceptance_config["minimum_f1"]
         ),
         "generalization": (
-            metrics["f1_gap"]
-            <= acceptance_config["maximum_f1_train_test_gap"]
+            validation_metrics["f1_gap"]
+            <= acceptance_config["maximum_f1_train_validation_gap"]
         ),
     }
 
@@ -39,7 +38,7 @@ def check_model_acceptance(
     }
 
 
-def print_acceptance_report(result: dict):
+def print_acceptance_report(result: dict) -> None:
     print("\nModel Acceptance Report")
     print("-----------------------")
 
