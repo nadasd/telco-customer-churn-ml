@@ -1,0 +1,105 @@
+name: Azure Container Apps
+on:
+  workflow_call:
+    inputs:
+      training_run:
+        required: true
+        type: string
+    secrets:
+      client:
+        required: true
+      tenant:
+        required: true
+      subscription:
+        required: true
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/finalize-mlops' && github.repository == 'nadasd/telco-customer-churn-ml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    env:
+      IMAGE: ghcr.io/nadasd/telco-churn-aca-1364922137
+      TRAINING_RUN: ${{ inputs.training_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: trained-mlflow-model
+          path: transfer
+      - name: Package the tested champion and verify the image
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python deploy/package.py transfer release "$GITHUB_SHA" "$TRAINING_RUN"
+          docker build -t "$IMAGE:$GITHUB_SHA" release
+          docker run -d --name check --cpus 0.5 --memory 1g \
+            -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e MKL_NUM_THREADS=1 "$IMAGE:$GITHUB_SHA"
+          docker exec -i check python - http://localhost:8000 < deploy/verify.py
+      - name: Push private GHCR image and record its digest
+        id: publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          [[ "$digest" == "$IMAGE"@sha256:* ]]
+          echo "image=$digest" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: publish
+    if: vars.TELCO_ACA_READY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: telco-azure-production
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      IMAGE: ${{ needs.publish.outputs.image }}
+      AZURE_CORE_OUTPUT: none
+      APP: ca-telco-churn-mlops
+      GROUP: rg-telco-churn-mlops
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Reject superseded commits and pull the immutable image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/finalize-mlops" --jq .commit.sha)" = "$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$IMAGE"
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.client }}
+          tenant-id: ${{ secrets.tenant }}
+          subscription-id: ${{ secrets.subscription }}
+      - name: Deploy and verify the active revision over HTTPS
+        run: |
+          az containerapp update -g "$GROUP" -n "$APP" --image "$IMAGE" --output none
+          for attempt in {1..60}; do
+            echo "Checking revision readiness ($attempt/60)"
+            state=$(az containerapp show -g "$GROUP" -n "$APP" -o json)
+            if jq -e --arg image "$IMAGE" '.properties | .latestReadyRevisionName != null and
+              .latestReadyRevisionName == .latestRevisionName and .template.containers[0].image == $image
+              and .configuration.ingress.allowInsecure == false' <<< "$state" >/dev/null; then
+              host=$(jq -er '.properties.configuration.ingress.fqdn' <<< "$state")
+              docker run --rm -i "$IMAGE" python - "https://$host" < deploy/verify.py
+              echo "Verified https://$host for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

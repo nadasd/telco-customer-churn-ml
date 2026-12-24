@@ -110,6 +110,7 @@
 
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/targets:/etc/prometheus/telco-targets:ro
       - prometheus_data:/prometheus
 
     command:
