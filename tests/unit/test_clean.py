@@ -52,3 +52,33 @@ def test_clean_data_preserves_frames_without_optional_columns():
     assert cleaned["gender"].tolist() == ["female", "male"]
     assert cleaned.index.tolist() == [0, 1]
     assert raw.index.tolist() == [7, 9]
+
+
+def test_single_record_matches_batch_cleaning():
+    raw = pd.DataFrame(
+        {
+            " Gender ": [" Female ", " Male "],
+            "Contract": [" Month-to-month ", "Two year"],
+            "SeniorCitizen": [0, 1],
+            "tenure": [12, 48],
+            "MonthlyCharges": [85.50, 40.00],
+            "TotalCharges": [1026.0, float("nan")],
+        },
+        index=[7, 9],
+    )
+    original = raw.copy()
+    rows = [clean_data(raw.iloc[[i]]) for i in range(len(raw))]
+    pd.testing.assert_frame_equal(pd.concat(rows, ignore_index=True), clean_data(raw))
+    pd.testing.assert_frame_equal(raw, original)
+
+
+def test_single_record_preserves_extension_and_narrow_dtypes():
+    raw = pd.DataFrame(
+        {
+            "gender": pd.Series([" Male "], dtype="string"),
+            "tenure": pd.Series([2], dtype="int32"),
+            "TotalCharges": [" "],
+        }
+    )
+    batch = clean_data(pd.concat([raw, raw], ignore_index=True))
+    pd.testing.assert_frame_equal(clean_data(raw), batch.iloc[:1])

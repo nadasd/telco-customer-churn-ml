@@ -16,8 +16,17 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     # 3. Clean text values
     categorical_columns = df.select_dtypes(include=["object", "string"]).columns
 
-    for col in categorical_columns:
-        df[col] = df[col].str.strip().str.lower()
+    # A single API record doesn't benefit from two pandas string operations
+    # per column. Keep the column-wise path for batches and other dtypes.
+    if len(df) == 1 and len(categorical_columns) and _is_plain_record(df):
+        values = [
+            value.strip().lower() if isinstance(value, str) else value
+            for value in df.iloc[0]
+        ]
+        df = pd.DataFrame([values], columns=df.columns)
+    else:
+        for col in categorical_columns:
+            df[col] = df[col].str.strip().str.lower()
 
     # 4. Convert TotalCharges to numeric
     if "totalcharges" in df.columns:
@@ -35,3 +44,11 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     df = df.reset_index(drop=True)
 
     return df
+
+
+def _is_plain_record(df: pd.DataFrame) -> bool:
+    """Only rebuild rows whose scalar values preserve the original dtypes."""
+    return all(
+        (dtype == "object" and isinstance(value, str)) or dtype in ("int64", "float64")
+        for dtype, value in zip(df.dtypes, df.iloc[0], strict=True)
+    )
