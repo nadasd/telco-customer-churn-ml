@@ -35,7 +35,7 @@ def package(root, dest, sha, run):
     if len(matches) != 1:
         raise SystemExit("Expected exactly one model for the validated run")
     dest.mkdir()
-    for filename in ("Dockerfile", "requirements.txt"):
+    for filename in ("Dockerfile", "requirements.txt", "requirements-ui.txt"):
         shutil.copyfile(filename, dest / filename)
     shutil.copytree("src", dest / "src", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(matches[0], dest / "model")

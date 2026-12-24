@@ -8,6 +8,24 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 import yaml
+from gradio_client import Client
+
+
+def verify_ui(base, example, result):
+    with urlopen(base + "/ui", timeout=30) as response:
+        if response.status != 200 or b"gradio-app" not in response.read():
+            raise SystemExit("Missing Gradio page")
+    client = Client(base + "/ui/", analytics_enabled=False, verbose=False)
+    try:
+        displayed, decision = client.predict(
+            *example["data"][0], api_name="/predict_churn"
+        )
+    finally:
+        client.close()
+    expected = "at risk" if result["churn_prediction"] else "likely to stay"
+    if displayed != f"{result['churn_probability']:.2%}" or expected not in decision:
+        raise SystemExit("Gradio prediction differs from /predict")
+    print("Gradio prediction verified:", displayed, decision)
 
 
 def verify(base):
@@ -56,6 +74,7 @@ def verify(base):
         == int(probability >= 0.10)
     ):
         raise SystemExit("Prediction differs from the MLflow reference")
+    verify_ui(base, example, result)
     with urlopen(base + "/metrics", timeout=20) as response:
         lines = response.read().decode().splitlines()
     for metric in ("http_requests_total", "http_request_duration_seconds_bucket"):

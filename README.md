@@ -347,6 +347,8 @@ print(json.load(urlopen(request, timeout=15)))
 
 Explore [Swagger](http://127.0.0.1:8000/docs) and [metrics](http://127.0.0.1:8000/metrics). To start the optional local UI, run `python -m src.ui.app` in another activated terminal and open [Gradio](http://127.0.0.1:7860).
 
+The API Docker image also serves [Gradio at /ui/](http://127.0.0.1:8000/ui/) through `src.api.web:app`. The [Azure interface](https://ca-telco-churn-mlops.icysmoke-4c10735f.belgiumcentral.azurecontainerapps.io/ui/) uses the same form. Its callback posts all 19 fields to the API inside the container, so the loaded model and decision threshold are shared. After scale-to-zero the first page load can take longer.
+
 ### 5. Run with Docker Compose
 
 **1. Configure the environment.** Use Docker Compose v2 with `--wait`. Stop host processes occupying ports 5000, 8000, 7860, 9090 or 3000. Set `GRAFANA_ADMIN_PASSWORD` to a private value in the Git-ignored root `.env` file, even for MLflow-only commands. Keep credentials out of version control. Compose explicitly sets the API to `models:/TelcoChurnXGBoost@champion` at `http://mlflow:5000`. Keep the default single worker for process-local Prometheus metrics.
