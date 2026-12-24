@@ -58,6 +58,10 @@
     environment:
       MODEL_URI: "models:/TelcoChurnXGBoost@champion"
       MLFLOW_TRACKING_URI: "http://mlflow:5000"
+      WEB_CONCURRENCY: "${WEB_CONCURRENCY:-1}"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
 
     ports:
       - "8000:8000"
@@ -77,7 +81,7 @@
       interval: 30s
       timeout: 15s
       retries: 3
-      start_period: 30s
+      start_period: 90s
 
   ui:
     build:
@@ -95,3 +99,46 @@
     depends_on:
       api:
         condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: telco-churn-prometheus
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:9090:9090"
+
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: telco-churn-grafana
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus_data:
+  grafana_data:

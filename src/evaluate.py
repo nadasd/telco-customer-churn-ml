@@ -69,9 +69,7 @@ def evaluate_probabilities(
         labels=[0, 1],
     ).ravel()
 
-    predicted_positive_rate = float(
-        y_pred.mean()
-    )
+    predicted_positive_rate = float(y_pred.mean())
 
     return {
         "accuracy": float(accuracy),
@@ -98,9 +96,7 @@ def evaluate_model(
 ):
 
     # Probability of churn = positive class
-    y_proba = model.predict_proba(
-        X_test_processed
-    )[:, 1]
+    y_proba = model.predict_proba(X_test_processed)[:, 1]
 
     results = evaluate_probabilities(
         y_true=y_test,

@@ -45,7 +45,7 @@ This makes the classification threshold a business control: it can reflect the r
 | Experiment tracking | MLflow parameters, split metrics, CV stability, data hash, Git commit, plots, artifacts, and model registration |
 | Inference contract | Self-contained MLflow model with a 19-feature schema, signature, runtime metadata, threshold, and reference output |
 | Application layer | Validated FastAPI endpoints plus a Gradio interface backed by the API |
-| Delivery | Three Docker images, Docker Compose orchestration, health checks, 24 pytest cases, and three GitHub Actions workflows |
+| Delivery | Docker Compose orchestration, health checks, pytest coverage, and three GitHub Actions workflows |
 
 ## System Architecture
 
@@ -65,6 +65,9 @@ flowchart LR
     K --> L[FastAPI]
     L --> M[Gradio UI]
     L --> N[REST clients]
+    L --> O[GET /metrics]
+    O --> P[Prometheus scraping]
+    P --> Q[Grafana visualization]
 ```
 
 The versioned artifact contains the raw-input cleaner, fitted feature transformer, trained classifier, decision threshold, schema, model signature, dependency specification, and evaluation metadata. The API can therefore load `model/` directly without requiring a live tracking server for inference.
@@ -82,6 +85,8 @@ The versioned artifact contains the raw-input cleaner, fitted feature transforme
 | API and contracts | FastAPI, Pydantic, Uvicorn |
 | User interface | Gradio |
 | Quality engineering | pytest, FastAPI TestClient |
+| Monitoring | Prometheus, Grafana |
+| Performance testing | Apache JMeter |
 | Packaging and orchestration | Docker, Docker Compose |
 | Continuous integration | GitHub Actions |
 
@@ -157,6 +162,7 @@ The committed `model/` directory is a directly loadable MLflow artifact. Its inf
 | `GET` | `/` | Service metadata and documentation link |
 | `GET` | `/health` | Model loading and readiness check |
 | `POST` | `/predict` | Validated single-customer churn inference |
+| `GET` | `/metrics` | Prometheus metrics for API requests and process resources |
 | `GET` | `/docs` | Interactive OpenAPI / Swagger documentation |
 
 Pydantic rejects missing fields, unknown fields, invalid service categories, and out-of-range numeric values before inference.
@@ -166,14 +172,43 @@ Pydantic rejects missing fields, unknown fields, invalid service categories, and
 | Service | Port | Role |
 | --- | ---: | --- |
 | MLflow | 5000 | Local tracking server, SQLite backend, artifact store, and registry |
-| FastAPI | 8000 | Prediction API loading the packaged model |
+| FastAPI | 8000 | Prediction API loading the MLflow registry alias |
 | Gradio | 7860 | Interactive client communicating with FastAPI |
+| Prometheus | 9090 | Scrapes the API `/metrics` endpoint; bound to localhost |
+| Grafana | 3000 | Metrics visualization; bound to localhost |
 
-Docker Compose defines dedicated images, service environment variables, API and MLflow health checks, and dependency-aware UI startup.
+Docker Compose defines service environment variables, API and MLflow health checks, and dependency-aware startup. The Compose API loads the `TelcoChurnXGBoost@champion` registry alias from MLflow; the standalone API command below defaults to the packaged `model/` artifact.
+
+### Monitoring
+
+FastAPI exposes Prometheus metrics at `/metrics`. Prometheus scrapes `api:8000/metrics` every 15 seconds. Grafana provisions Prometheus at `http://prometheus:9090` as its default datasource. In Grafana, a dashboard can plot request count, error rate, request rate, P95 request latency, API process CPU usage, and resident memory (RAM) from the collected metrics. The repository provisions the datasource only; it does not include a dashboard definition, so dashboard panels must be created in Grafana.
+
+### Performance testing
+
+The official [TP plan](tests/performance/telco_churn_tp.jmx) sends JSON `POST /predict` requests to the champion API on port 8000. With Java 21 and Apache JMeter 5.6.3 on your PATH, run this from the repository root using fresh output paths.
+
+```bash
+jmeter -n -t tests/performance/telco_churn_tp.jmx -l tp.jtl -e -o tp-html
+```
+
+The workload uses 20 virtual users, a 5-second ramp-up and 10 iterations per user. CI requires exactly 200 samples, HTTP 200 for successful requests, **P95 <= 500 ms** (nearest rank, sample 190 in ascending order) and **errors <= 1%** (at most two). These are acceptance criteria. Confirm the result in the run's `jmeter-performance` artifact. Exploratory load and sustained benchmarks use different workloads.
 
 ### Automated validation and CI
 
-- `ci.yml` validates the Compose configuration, checks Python syntax, runs the standard test suite against the packaged artifact, and builds the API and UI images.
+[`ci.yml`](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`, `deploy/railway` or `finalize-mlops`. The first two jobs run in parallel. Each subsequent job requires its predecessors to succeed.
+
+| Job | Depends on | Checks and outputs |
+| --- | --- | --- |
+| `quality` | None | Validates the TP plan and Compose, checks Python syntax, Ruff and Black, builds API and UI images. |
+| `tests` | None | Runs pytest against the packaged model, excluding the pipeline smoke test, and uploads `coverage-report`. |
+| `sonarqube` | `quality`, `tests` | Downloads coverage, scans the project and waits for the SonarQube Cloud quality gate. |
+| `training` | `sonarqube` | Verifies the pinned dataset, trains in an isolated MLflow registry, checks acceptance, promotion and commit identity, then uploads `trained-mlflow-model` with the database, artifacts and manifest. |
+| `performance` | `training` | Restores that snapshot, starts MLflow and FastAPI, checks the configured alias and registry against the manifest and training run, enforces the TP limits, uploads JTL, HTML and summary evidence when generated, and tears down Compose. |
+
+Configure the SonarQube Cloud project and organization in `sonar-project.properties` and store **`SONAR_TOKEN`** as a GitHub Actions secret with analysis rights. Runs without access to this secret (including most fork PRs) can stop at the scan. The Ubuntu runners need Docker Compose with `--wait`, Python 3.12, Java 21, curl, jq and network access to dependency, image, dataset, Sonar and JMeter hosts. CI supplies its own temporary Grafana password for Compose interpolation.
+
+#### Additional workflows and test coverage
+
 - `pipeline-smoke.yml` executes the real training orchestration with a lightweight Optuna configuration, verifies MLflow provenance, reloads the serialized artifact, and checks its prediction contract.
 - `pipeline-validation.yml` runs the full configured training on manual dispatch, downloads the reference IBM dataset at a pinned revision, verifies its SHA-256 checksum, and starts an isolated MLflow server on the runner.
 - The test suite covers cleaning, Great Expectations validation, split integrity and determinism, preprocessing, threshold logic, evaluation metrics, MLflow serialization, API behavior, artifact/API parity, UI integration, and end-to-end orchestration.
@@ -183,12 +218,13 @@ Docker Compose defines dedicated images, service environment variables, API and 
 
 ```text
 telco-customer-churn-ml/
-├── .github/workflows/       # CI and pipeline smoke workflows
+├── .github/workflows/       # CI and pipeline validation workflows
 ├── configs/training.toml    # Training and acceptance configuration
 ├── data/                    # Local data, excluded from Git
 ├── docs/architecture.md     # Deployment architecture notes
 ├── gx/                      # Great Expectations configuration
 ├── model/                   # Versioned MLflow model artifact
+├── grafana/provisioning/    # Grafana Prometheus datasource
 ├── notebooks/archive/       # Historical EDA and experiments
 ├── scripts/run_pipeline.py  # End-to-end training orchestration
 ├── src/
@@ -205,10 +241,13 @@ telco-customer-churn-ml/
 │   ├── model_acceptance.py  # Promotion gate
 │   └── model_artifact.py    # MLflow inference model
 ├── tests/                   # Unit, integration, contract, and smoke tests
+│   └── performance/         # Official JMeter TP plan
 ├── Dockerfile               # FastAPI image
 ├── Dockerfile.mlflow        # MLflow image
 ├── Dockerfile.ui            # Gradio image
 ├── compose.yaml             # Local service orchestration
+├── prometheus.yml           # API metrics scrape configuration
+├── .env.example             # Example local environment variables
 └── requirements*.txt        # Runtime, test, and UI dependencies
 ```
 
@@ -235,12 +274,14 @@ source .venv/bin/activate
 ./.venv/Scripts/Activate.ps1
 ```
 
-Install all local development dependencies:
+Install the standalone API dependencies in the activated environment.
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-ui.txt
+python -m pip install -r requirements.txt
 ```
+
+For tests and the optional local Gradio UI, also run `python -m pip install -r requirements-dev.txt -r requirements-ui.txt`. For standalone inference, skip directly to step 4. Steps 2 and 3 cover host training. For Compose, follow step 5 instead of starting a host MLflow server.
 
 ### 2. Add the dataset
 
@@ -271,48 +312,83 @@ MLflow experiments and registered models are available at [http://127.0.0.1:5000
 
 ### 4. Run the packaged model locally
 
-The repository includes a versioned model in `model/`, so inference can start without retraining:
+Run from the repository root after step 1. With `MODEL_URI` unset, FastAPI loads the packaged `model/` directory. No dataset, training or running MLflow server is required. To override a previous registry setting, use `export MODEL_URI=model` (Bash) or `$env:MODEL_URI = "model"` (PowerShell). Uvicorn does not automatically load `.env.example`.
 
 ```bash
-python -m uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to inspect the 19-field schema and submit predictions interactively.
-
-Start the Gradio client in another terminal:
+The host must allow Python to load XGBoost's native library. If Windows application control blocks `xgboost.dll` (WinError 4551), an alternative on machines with Docker Desktop and Linux containers is to run the standalone API image. This also uses the packaged artifact and one worker by default.
 
 ```bash
-python -m src.ui.app
+docker build -t telco-churn-api:standalone .
+docker run -p 127.0.0.1:8000:8000 telco-churn-api:standalone
 ```
 
-Then open [http://127.0.0.1:7860](http://127.0.0.1:7860). A successful prediction returns `churn_probability`, `churn_prediction`, and the loaded `model_uri`.
+Startup loads the model and runs a warm-up prediction when an input example exists. Missing or invalid artifacts prevent startup. To use a registry explicitly, set `MLFLOW_TRACKING_URI=http://127.0.0.1:5000` and `MODEL_URI=models:/TelcoChurnXGBoost@champion` in the shell before starting Uvicorn.
+
+From a second terminal at the repository root, run `python` and paste this example to send the packaged 19-field customer record.
+
+```python
+import json
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+base = "http://127.0.0.1:8000"
+print(json.load(urlopen(base + "/health", timeout=15)))
+example = json.loads(Path("model/input_example.json").read_text(encoding="utf-8"))
+customer = dict(zip(example["columns"], example["data"][0], strict=True))
+request = Request(base + "/predict", data=json.dumps(customer).encode(),
+                  headers={"Content-Type": "application/json"})
+print(json.load(urlopen(request, timeout=15)))
+```
+
+`/predict` returns `churn_probability`, `churn_prediction` and the configured `model_uri`. [Readiness](http://127.0.0.1:8000/health) reports `status`, `model_loaded`, `model_uri`, `source`, `run_id` and `model_id`. For a local artifact, `source` is `local` and the registry fields are null. For a verified registry version, `source` is `registry` and `registered_model_name` and `registered_model_version` identify the loaded version. Alias changes can take five seconds to appear per worker. Predictions are computed for every request.
+
+Explore [Swagger](http://127.0.0.1:8000/docs) and [metrics](http://127.0.0.1:8000/metrics). To start the optional local UI, run `python -m src.ui.app` in another activated terminal and open [Gradio](http://127.0.0.1:7860).
 
 ### 5. Run with Docker Compose
 
-Start the API and UI with the committed artifact:
+**1. Configure the environment.** Use Docker Compose v2 with `--wait`. Stop host processes occupying ports 5000, 8000, 7860, 9090 or 3000. Set `GRAFANA_ADMIN_PASSWORD` to a private value in the Git-ignored root `.env` file, even for MLflow-only commands. Keep credentials out of version control. Compose explicitly sets the API to `models:/TelcoChurnXGBoost@champion` at `http://mlflow:5000`. Keep the default single worker for process-local Prometheus metrics.
 
-```bash
-docker compose up --build api ui
-```
-
-To include the local MLflow server, first create the bind-mount targets used by `compose.yaml`:
+**2. Prepare bind mounts before starting Compose.** The root `mlflow.db` must be a file and `mlartifacts/` a directory. For restoration, place both from the same trusted `trained-mlflow-model` snapshot in a fresh checkout while MLflow is stopped. Preserve the artifact tree and keep `training-manifest.json` for verification. For a new registry, initialize the paths as follows.
 
 ```bash
 # Linux / macOS
-touch mlflow.db
-mkdir -p mlartifacts
-docker compose up --build
+test ! -e mlflow.db && touch mlflow.db
+test -f mlflow.db && mkdir -p mlartifacts
 ```
 
 ```powershell
 # Windows PowerShell
-if (-not (Test-Path -LiteralPath mlflow.db)) { New-Item -ItemType File -Path mlflow.db }
+if (!(Test-Path mlflow.db)) { New-Item -ItemType File -Path mlflow.db }
+if (!(Test-Path mlflow.db -PathType Leaf)) { throw "mlflow.db must be a file" }
 New-Item -ItemType Directory -Path mlartifacts -Force
-docker compose up --build
 ```
 
-Stop the stack with `docker compose down`.
+**3. Start only MLflow.**
 
+```bash
+docker compose config -q
+docker compose up -d --build --wait mlflow
+```
+
+**4. Establish a champion.** An empty database contains **no champion**. For a new registry, add the dataset from step 2 and run the following in the activated host environment. Set `MLFLOW_TRACKING_URI` to `http://127.0.0.1:5000` if overriding another server.
+
+```bash
+python scripts/run_pipeline.py
+```
+
+For a restored snapshot, skip training. In either case, check [MLflow](http://127.0.0.1:5000) for the `champion` alias on `TelcoChurnXGBoost`. For a restore, compare the version and run ID with the manifest. Do not proceed without a promoted model and its matching artifacts.
+
+**5. Start the remaining services.**
+
+```bash
+docker compose up -d --build --wait api ui prometheus grafana
+docker compose ps
+```
+
+Check [API readiness](http://127.0.0.1:8000/health) against the registry version and run ID. Open [Gradio](http://127.0.0.1:7860), [Prometheus targets](http://127.0.0.1:9090/targets) and [Grafana](http://127.0.0.1:3000) (user `admin`). Stop the stack with `docker compose down`.
 
 ### 6. Run the tests
 

@@ -2,9 +2,7 @@ import os
 import sys
 
 # Add project root to Python path BEFORE importing src.*
-PROJECT_ROOT = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..")
-)
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
@@ -52,11 +50,7 @@ from src.validate_data import validate_data
 # Add project root to Python path
 # ============================================================
 
-sys.path.append(
-    os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..")
-    )
-)
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 
 config = load_training_config()
@@ -89,6 +83,7 @@ MIN_PRECISION = threshold_config["minimum_precision"]
 ARTIFACT_VERSION = config["project"]["artifact_version"]
 REGISTERED_MODEL_NAME = mlflow_config["registered_model_name"]
 
+
 def compute_dataset_hash(df):
     csv_bytes = df.to_csv(
         index=False,
@@ -106,6 +101,8 @@ def get_git_commit():
         ).strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return "unknown"
+
+
 def build_mlflow_schema(df):
     dtype_mapping = {
         "object": "string",
@@ -121,8 +118,7 @@ def build_mlflow_schema(df):
 
         if dtype_name not in dtype_mapping:
             raise TypeError(
-                f"Unsupported dtype for MLflow signature: "
-                f"{name}={dtype_name}"
+                f"Unsupported dtype for MLflow signature: {name}={dtype_name}"
             )
 
         columns.append(
@@ -134,6 +130,8 @@ def build_mlflow_schema(df):
         )
 
     return Schema(columns)
+
+
 def main():
 
     # ========================================================
@@ -143,7 +141,6 @@ def main():
     mlflow.set_experiment(mlflow_config["experiment_name"])
 
     with mlflow.start_run():
-
         # ====================================================
         # 1. Load data
         # ====================================================
@@ -167,7 +164,6 @@ def main():
 
         mlflow.set_tag("git_commit", git_commit)
 
-
         # ====================================================
         # 2. Clean data
         # ====================================================
@@ -178,7 +174,6 @@ def main():
 
         print(f"Data cleaned: {df.shape}")
 
-
         # ====================================================
         # 3. Validate data
         # ====================================================
@@ -188,10 +183,7 @@ def main():
         is_valid = validate_data(df)
 
         if not is_valid:
-            raise ValueError(
-                "Data validation failed. Pipeline stopped."
-            )
-
+            raise ValueError("Data validation failed. Pipeline stopped.")
 
         # ====================================================
         # 4. Split data
@@ -199,14 +191,7 @@ def main():
 
         print("\n4. Splitting data...")
 
-        (
-            X_train,
-            X_val,
-            X_test,
-            y_train,
-            y_val,
-            y_test
-        ) = split_data(
+        (X_train, X_val, X_test, y_train, y_val, y_test) = split_data(
             df,
             train_fraction=split_config["train_fraction"],
             validation_fraction=split_config["validation_fraction"],
@@ -219,7 +204,6 @@ def main():
         print(f"Validation: {X_val.shape}")
         print(f"Test: {X_test.shape}")
 
-
         # ====================================================
         # 5. Create preprocessor
         # ====================================================
@@ -228,7 +212,6 @@ def main():
 
         preprocessor = create_preprocessor(X_train)
 
-
         # ====================================================
         # 6. Optuna hyperparameter tuning
         # ====================================================
@@ -236,13 +219,13 @@ def main():
         print("\n6. Starting Optuna tuning...")
 
         best_params, best_cv_score = tune_model(
-    X_train,
-    y_train,
-    preprocessor,
-    optuna_config=optuna_config,
-    xgboost_config=xgboost_config,
-    seed=seed,
-)
+            X_train,
+            y_train,
+            preprocessor,
+            optuna_config=optuna_config,
+            xgboost_config=xgboost_config,
+            seed=seed,
+        )
 
         print("\nBest parameters:")
         print(best_params)
@@ -258,15 +241,9 @@ def main():
             seed=seed,
         )
 
-        print(
-            f"CV {cv_results['scoring']} mean: "
-            f"{cv_results['mean']:.4f}"
-        )
+        print(f"CV {cv_results['scoring']} mean: {cv_results['mean']:.4f}")
 
-        print(
-            f"CV {cv_results['scoring']} std: "
-            f"{cv_results['std']:.4f}"
-        )
+        print(f"CV {cv_results['scoring']} std: {cv_results['std']:.4f}")
 
         # Log hyperparameters in MLflow
         mlflow.log_params(best_params)
@@ -278,20 +255,11 @@ def main():
             "cv_scoring",
             cv_results["scoring"],
         )
-        mlflow.log_param(
-    "optuna_seed",
-    optuna_config["seed"]
-        )
+        mlflow.log_param("optuna_seed", optuna_config["seed"])
 
-        mlflow.log_param(
-    "cv_folds",
-    optuna_config["cv_folds"]
-        )
+        mlflow.log_param("cv_folds", optuna_config["cv_folds"])
 
-        mlflow.log_param(
-    "optuna_scoring",
-    optuna_config["scoring"]
-        )
+        mlflow.log_param("optuna_scoring", optuna_config["scoring"])
         # ====================================================
         # 7. Train final model
         # ====================================================
@@ -306,7 +274,7 @@ def main():
             X_test_processed,
             y_train,
             y_val,
-            y_test
+            y_test,
         ) = train_model(
             X_train,
             y_train,
@@ -318,7 +286,6 @@ def main():
             xgboost_config=xgboost_config,
             seed=seed,
         )
-
 
         # ====================================================
         # 8. Select threshold using VALIDATION
@@ -339,10 +306,7 @@ def main():
         print(f"\nSelected threshold: {threshold}")
 
         # Log threshold in MLflow
-        mlflow.log_param(
-            "threshold",
-            threshold
-        )
+        mlflow.log_param("threshold", threshold)
         # ====================================================
         # 9. Model validation
         # ====================================================
@@ -378,20 +342,16 @@ def main():
         results = test_results
         generalization_gaps = {
             "f1_train_minus_validation": (
-                train_results["f1_score"]
-                - validation_results["f1_score"]
+                train_results["f1_score"] - validation_results["f1_score"]
             ),
             "f1_train_minus_test": (
-                train_results["f1_score"]
-                - test_results["f1_score"]
+                train_results["f1_score"] - test_results["f1_score"]
             ),
             "recall_train_minus_validation": (
-                train_results["recall"]
-                - validation_results["recall"]
+                train_results["recall"] - validation_results["recall"]
             ),
             "recall_train_minus_test": (
-                train_results["recall"]
-                - test_results["recall"]
+                train_results["recall"] - test_results["recall"]
             ),
         }
 
@@ -400,8 +360,6 @@ def main():
 
         for name, value in generalization_gaps.items():
             print(f"{name}: {value:.4f}")
-
-
 
         # ====================================================
         # 10. Log validation metrics in MLflow
@@ -433,39 +391,26 @@ def main():
 
         for split_name, split_results in all_split_results.items():
             for metric_name in metric_names:
-                mlflow_metrics[
-                    f"{split_name}_{metric_name}"
-                ] = split_results[metric_name]
+                mlflow_metrics[f"{split_name}_{metric_name}"] = split_results[
+                    metric_name
+                ]
 
-        mlflow_metrics.update(
-            generalization_gaps
-        )
+        mlflow_metrics.update(generalization_gaps)
 
-        mlflow_metrics["cv_score_mean"] = (
-            cv_results["mean"]
-        )
+        mlflow_metrics["cv_score_mean"] = cv_results["mean"]
 
-        mlflow_metrics["cv_score_std"] = (
-            cv_results["std"]
-        )
+        mlflow_metrics["cv_score_std"] = cv_results["std"]
 
         mlflow.log_metrics(mlflow_metrics)
 
-        mlflow.log_metric(
-    "best_optuna_cv_recall",
-    best_cv_score
-)
-                # ====================================================
+        mlflow.log_metric("best_optuna_cv_recall", best_cv_score)
+        # ====================================================
         # Create model validation artifacts
         # ====================================================
 
-        val_proba = model.predict_proba(
-            X_val_processed
-        )[:, 1]
+        val_proba = model.predict_proba(X_val_processed)[:, 1]
 
-        test_proba = model.predict_proba(
-            X_test_processed
-        )[:, 1]
+        test_proba = model.predict_proba(X_test_processed)[:, 1]
 
         metrics_summary = {
             "train": train_results,
@@ -476,7 +421,6 @@ def main():
         }
 
         with tempfile.TemporaryDirectory() as temp_dir:
-
             create_validation_artifacts(
                 y_val=y_val,
                 val_proba=val_proba,
@@ -505,9 +449,7 @@ def main():
             "precision": validation_results["precision"],
             "recall": validation_results["recall"],
             "f1": validation_results["f1_score"],
-            "f1_gap": generalization_gaps[
-                "f1_train_minus_validation"
-            ],
+            "f1_gap": generalization_gaps["f1_train_minus_validation"],
         }
 
         acceptance_result = check_model_acceptance(
@@ -517,13 +459,8 @@ def main():
 
         print_acceptance_report(acceptance_result)
 
-
         # Record model acceptance decision in MLflow
-        acceptance_status = (
-            "ACCEPTED"
-            if acceptance_result["accepted"]
-            else "REJECTED"
-        )
+        acceptance_status = "ACCEPTED" if acceptance_result["accepted"] else "REJECTED"
 
         mlflow.set_tag(
             "model_acceptance_status",
@@ -548,16 +485,13 @@ def main():
             )
             return results
 
-
         # ====================================================
         # 11. Log model in MLflow
         # ====================================================
 
         print("\n11. Logging model to MLflow...")
 
-        raw_feature_schema = build_raw_feature_schema(
-            raw_input_example
-        )
+        raw_feature_schema = build_raw_feature_schema(raw_input_example)
 
         serving_pipeline = build_serving_pipeline(
             preprocessor=preprocessor,
@@ -587,17 +521,13 @@ def main():
             model_input=raw_input_example,
         )
         artifact_metadata["reference_output"] = {
-            "churn_probability": float(
-                reference_output.iloc[0]["churn_probability"]
-            ),
-            "churn_prediction": int(
-                reference_output.iloc[0]["churn_prediction"]
-            ),
+            "churn_probability": float(reference_output.iloc[0]["churn_probability"]),
+            "churn_prediction": int(reference_output.iloc[0]["churn_prediction"]),
         }
         signature = ModelSignature(
-    inputs=build_mlflow_schema(raw_input_example),
-    outputs=build_mlflow_schema(reference_output),
-)
+            inputs=build_mlflow_schema(raw_input_example),
+            outputs=build_mlflow_schema(reference_output),
+        )
 
         model_info = mlflow.pyfunc.log_model(
             python_model=artifact_model,
@@ -614,10 +544,7 @@ def main():
         )
 
         print(f"Model URI: {model_info.model_uri}")
-        print(
-            "Registered model version: "
-            f"{model_info.registered_model_version}"
-        )
+        print(f"Registered model version: {model_info.registered_model_version}")
 
         registered_version = model_info.registered_model_version
         if registered_version is None:
@@ -637,7 +564,6 @@ def main():
             print("----------------------")
             for name, value in promotion.items():
                 print(f"{name}: {value}")
-
 
         # ====================================================
         # Pipeline completed

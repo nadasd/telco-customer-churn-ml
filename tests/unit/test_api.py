@@ -1,6 +1,10 @@
+from unittest.mock import Mock
+
+import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import app
+from src.api.service import LoadedModel
 
 VALID_CUSTOMER = {
     "gender": "Female",
@@ -25,25 +29,35 @@ VALID_CUSTOMER = {
 }
 
 
-def test_health_reports_ready_model(monkeypatch):
+@pytest.fixture
+def client(monkeypatch):
+    model = Mock(model_id="m-123", input_example=None)
+    model.metadata.run_id = "run-123"
+    loaded = LoadedModel(model, "registry", "TelcoChurnXGBoost", "2")
     monkeypatch.setenv("MODEL_URI", "models:/TelcoChurnXGBoost/2")
-    monkeypatch.setattr(
-        "src.api.main.load_model",
-        lambda model_uri: object(),
-    )
+    monkeypatch.setattr("src.api.main.load_serving_model", Mock(return_value=loaded))
+    with TestClient(app) as test_client:
+        model.predict.assert_not_called()
+        yield test_client
 
-    client = TestClient(app)
+
+def test_health_reports_ready_model(client):
     response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
+        "model_loaded": True,
+        "source": "registry",
+        "registered_model_name": "TelcoChurnXGBoost",
+        "registered_model_version": "2",
+        "run_id": "run-123",
+        "model_id": "m-123",
         "model_uri": "models:/TelcoChurnXGBoost/2",
     }
 
 
-def test_predict_returns_a_valid_prediction(monkeypatch):
-    monkeypatch.setenv("MODEL_URI", "models:/TelcoChurnXGBoost/2")
+def test_predict_returns_a_valid_prediction(client, monkeypatch):
 
     def fake_predict_customer(customer):
         assert customer.gender == "Female"
@@ -58,7 +72,6 @@ def test_predict_returns_a_valid_prediction(monkeypatch):
         fake_predict_customer,
     )
 
-    client = TestClient(app)
     response = client.post("/predict", json=VALID_CUSTOMER)
 
     assert response.status_code == 200
@@ -69,17 +82,16 @@ def test_predict_returns_a_valid_prediction(monkeypatch):
     }
 
 
-def test_predict_rejects_an_unknown_category():
+def test_predict_rejects_an_unknown_category(client):
     invalid_customer = VALID_CUSTOMER.copy()
     invalid_customer["InternetService"] = "Satellite"
 
-    client = TestClient(app)
     response = client.post("/predict", json=invalid_customer)
 
     assert response.status_code == 422
 
 
-def test_predict_returns_503_when_service_fails(monkeypatch):
+def test_predict_returns_503_when_service_fails(client, monkeypatch):
     def unavailable_model(customer):
         raise RuntimeError("MLflow is unavailable.")
 
@@ -88,7 +100,6 @@ def test_predict_returns_503_when_service_fails(monkeypatch):
         unavailable_model,
     )
 
-    client = TestClient(app)
     response = client.post("/predict", json=VALID_CUSTOMER)
 
     assert response.status_code == 503
@@ -97,8 +108,8 @@ def test_predict_returns_503_when_service_fails(monkeypatch):
     }
 
 
-def test_root_reports_documentation_path():
-    response = TestClient(app).get("/")
+def test_root_reports_documentation_path(client):
+    response = client.get("/")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -107,15 +118,15 @@ def test_root_reports_documentation_path():
     }
 
 
-def test_health_returns_503_when_model_cannot_load(monkeypatch):
+def test_health_returns_503_when_model_cannot_load(client, monkeypatch):
     monkeypatch.setenv("MODEL_URI", "models:/TelcoChurnXGBoost@champion")
 
     def unavailable_model(_model_uri):
         raise RuntimeError("Registry unavailable")
 
-    monkeypatch.setattr("src.api.main.load_model", unavailable_model)
+    monkeypatch.setattr("src.api.main.load_serving_model", unavailable_model)
 
-    response = TestClient(app).get("/health")
+    response = client.get("/health")
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Le modèle n'est pas disponible."}

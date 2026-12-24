@@ -26,9 +26,7 @@ def save_confusion_matrix(
     threshold,
     output_path,
 ):
-    y_pred = (
-        np.asarray(y_proba) >= threshold
-    ).astype(int)
+    y_pred = (np.asarray(y_proba) >= threshold).astype(int)
 
     fig, ax = plt.subplots()
 
@@ -43,9 +41,7 @@ def save_confusion_matrix(
         ax=ax,
     )
 
-    ax.set_title(
-        f"Test Confusion Matrix — Threshold {threshold:.2f}"
-    )
+    ax.set_title(f"Test Confusion Matrix — Threshold {threshold:.2f}")
 
     fig.tight_layout()
     fig.savefig(
@@ -95,9 +91,7 @@ def save_precision_recall_curve(
         ax=ax,
     )
 
-    ax.set_title(
-        "Test Precision-Recall Curve"
-    )
+    ax.set_title("Test Precision-Recall Curve")
 
     fig.tight_layout()
     fig.savefig(
@@ -129,9 +123,7 @@ def save_threshold_curve(
     f1_values = []
 
     for threshold in thresholds:
-        y_pred = (
-            np.asarray(y_proba) >= threshold
-        ).astype(int)
+        y_pred = (np.asarray(y_proba) >= threshold).astype(int)
 
         precision_values.append(
             precision_score(
@@ -186,9 +178,7 @@ def save_threshold_curve(
     ax.set_xlabel("Threshold")
     ax.set_ylabel("Score")
     ax.set_ylim(0, 1.05)
-    ax.set_title(
-        "Validation Threshold Analysis"
-    )
+    ax.set_title("Validation Threshold Analysis")
     ax.legend()
 
     fig.tight_layout()
@@ -239,28 +229,19 @@ def create_validation_artifacts(
         y_true=y_test,
         y_proba=test_proba,
         threshold=selected_threshold,
-        output_path=(
-            output_dir
-            / "confusion_matrix_test.png"
-        ),
+        output_path=(output_dir / "confusion_matrix_test.png"),
     )
 
     save_roc_curve(
         y_true=y_test,
         y_proba=test_proba,
-        output_path=(
-            output_dir
-            / "roc_curve_test.png"
-        ),
+        output_path=(output_dir / "roc_curve_test.png"),
     )
 
     save_precision_recall_curve(
         y_true=y_test,
         y_proba=test_proba,
-        output_path=(
-            output_dir
-            / "precision_recall_curve_test.png"
-        ),
+        output_path=(output_dir / "precision_recall_curve_test.png"),
     )
 
     # IMPORTANT:
@@ -274,19 +255,15 @@ def create_validation_artifacts(
         minimum=threshold_config["minimum"],
         maximum=threshold_config["maximum"],
         step=threshold_config["step"],
-        output_path=(
-            output_dir
-            / "threshold_curve_validation.png"
-        ),
+        output_path=(output_dir / "threshold_curve_validation.png"),
     )
 
     save_metrics_summary(
         metrics=metrics_summary,
-        output_path=(
-            output_dir
-            / "metrics_summary.json"
-        ),
+        output_path=(output_dir / "metrics_summary.json"),
     )
+
+
 def evaluate_cv_stability(
     X_train,
     y_train,
@@ -296,19 +273,21 @@ def evaluate_cv_stability(
     xgboost_config,
     seed,
 ):
-    model = Pipeline([
-        ("preprocessing", preprocessor),
-        (
-            "model",
-            XGBClassifier(
-                **best_params,
-                random_state=seed,
-                n_jobs=xgboost_config["n_jobs"],
-                eval_metric=xgboost_config["eval_metric"],
-                objective=xgboost_config["objective"],
+    model = Pipeline(
+        [
+            ("preprocessing", preprocessor),
+            (
+                "model",
+                XGBClassifier(
+                    **best_params,
+                    random_state=seed,
+                    n_jobs=xgboost_config["n_jobs"],
+                    eval_metric=xgboost_config["eval_metric"],
+                    objective=xgboost_config["objective"],
+                ),
             ),
-        ),
-    ])
+        ]
+    )
 
     scores = cross_val_score(
         model,

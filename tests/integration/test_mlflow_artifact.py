@@ -40,22 +40,15 @@ def test_logged_artifact_preserves_raw_prediction_contract() -> None:
     model_uri = os.getenv("TELCO_MODEL_URI")
 
     if not model_uri:
-        pytest.skip(
-            "TELCO_MODEL_URI must identify the artifact under test"
-        )
+        pytest.skip("TELCO_MODEL_URI must identify the artifact under test")
 
     loaded_model = mlflow.pyfunc.load_model(model_uri)
     metadata = loaded_model.metadata.metadata
 
     schema = metadata["raw_feature_schema"]
-    feature_names = [
-        field["name"]
-        for field in schema
-    ]
+    feature_names = [field["name"] for field in schema]
 
-    raw_input = pd.DataFrame(
-        [SAMPLE_CUSTOMER]
-    )[feature_names]
+    raw_input = pd.DataFrame([SAMPLE_CUSTOMER])[feature_names]
 
     assert raw_input.shape == (1, 19)
 
@@ -66,21 +59,13 @@ def test_logged_artifact_preserves_raw_prediction_contract() -> None:
         DECISION_COLUMN,
     ]
 
-    probability = float(
-        prediction_after_reload.iloc[0][PROBABILITY_COLUMN]
-    )
-    decision = int(
-        prediction_after_reload.iloc[0][DECISION_COLUMN]
-    )
+    probability = float(prediction_after_reload.iloc[0][PROBABILITY_COLUMN])
+    decision = int(prediction_after_reload.iloc[0][DECISION_COLUMN])
 
-    threshold = float(
-        metadata["decision_threshold"]
-    )
+    threshold = float(metadata["decision_threshold"])
 
     assert 0.0 <= probability <= 1.0
     assert decision in (0, 1)
-    assert decision == int(
-        probability >= threshold
-    )
+    assert decision == int(probability >= threshold)
 
     assert feature_names == raw_input.columns.tolist()

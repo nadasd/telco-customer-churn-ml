@@ -8,9 +8,25 @@ from src.ui import app
 @pytest.fixture
 def customer_inputs():
     return (
-        "Female", 0, "Yes", "No", 12, "Yes", "No", "Fiber optic",
-        "No", "Yes", "No", "No", "Yes", "Yes", "Month-to-month",
-        "Yes", "Electronic check", 85.50, 1026.00,
+        "Female",
+        0,
+        "Yes",
+        "No",
+        12,
+        "Yes",
+        "No",
+        "Fiber optic",
+        "No",
+        "Yes",
+        "No",
+        "No",
+        "Yes",
+        "Yes",
+        "Month-to-month",
+        "Yes",
+        "Electronic check",
+        85.50,
+        1026.00,
     )
 
 

@@ -1,4 +1,3 @@
-
 import pytest
 
 from src.model_acceptance import check_model_acceptance
@@ -24,12 +23,8 @@ def valid_metrics():
     }
 
 
-def test_accepts_model_when_all_criteria_pass(
-    acceptance_config, valid_metrics
-):
-    result = check_model_acceptance(
-        valid_metrics, acceptance_config
-    )
+def test_accepts_model_when_all_criteria_pass(acceptance_config, valid_metrics):
+    result = check_model_acceptance(valid_metrics, acceptance_config)
 
     assert result["accepted"] is True
     assert all(result["checks"].values())
@@ -54,9 +49,7 @@ def test_rejects_model_when_one_criterion_fails(
     metrics = valid_metrics.copy()
     metrics[metric] = value
 
-    result = check_model_acceptance(
-        metrics, acceptance_config
-    )
+    result = check_model_acceptance(metrics, acceptance_config)
 
     assert result["accepted"] is False
     assert result["checks"][failed_check] is False

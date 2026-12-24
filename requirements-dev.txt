@@ -3,6 +3,7 @@
 # Test runner for unit, integration, and pipeline smoke tests.
 pytest==8.4.2
 ruff==0.17.7
+black==25.1.0
 
 httpx2==2.12.0
 pytest-cov==7.1.0

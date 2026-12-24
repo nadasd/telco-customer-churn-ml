@@ -19,76 +19,45 @@ def select_threshold(
     """
 
     # Get churn probabilities
-    y_proba = model.predict_proba(
-        X_val_processed
-    )[:, 1]
+    y_proba = model.predict_proba(X_val_processed)[:, 1]
 
     # Candidate thresholds from the configured range
     # Rounded to avoid floating-point comparison issues
-    thresholds = np.round(
-        np.arange(
-            minimum,
-            maximum + step / 2,
-            step
-        ),
-        2
-    )
+    thresholds = np.round(np.arange(minimum, maximum + step / 2, step), 2)
 
     results = []
 
     for threshold in thresholds:
+        y_pred = (y_proba >= threshold).astype(int)
 
-        y_pred = (
-            y_proba >= threshold
-        ).astype(int)
+        precision = precision_score(y_val, y_pred, zero_division=0)
 
-        precision = precision_score(
-            y_val,
-            y_pred,
-            zero_division=0
-        )
+        recall = recall_score(y_val, y_pred, zero_division=0)
 
-        recall = recall_score(
-            y_val,
-            y_pred,
-            zero_division=0
-        )
+        f1 = f1_score(y_val, y_pred, zero_division=0)
 
-        f1 = f1_score(
-            y_val,
-            y_pred,
-            zero_division=0
-        )
-
-        accuracy = accuracy_score(
-            y_val,
-            y_pred
-        )
+        accuracy = accuracy_score(y_val, y_pred)
 
         if precision >= min_precision:
-
-            results.append({
-                "threshold": threshold,
-                "accuracy": accuracy,
-                "precision": precision,
-                "recall": recall,
-                "f1": f1
-            })
+            results.append(
+                {
+                    "threshold": threshold,
+                    "accuracy": accuracy,
+                    "precision": precision,
+                    "recall": recall,
+                    "f1": f1,
+                }
+            )
 
     if not results:
-        raise ValueError(
-            "No threshold satisfies the minimum precision."
-        )
+        raise ValueError("No threshold satisfies the minimum precision.")
 
     import pandas as pd
 
     results_df = pd.DataFrame(results)
 
     # Prioritize recall, then F1
-    best = results_df.sort_values(
-        by=["recall", "f1"],
-        ascending=False
-    ).iloc[0]
+    best = results_df.sort_values(by=["recall", "f1"], ascending=False).iloc[0]
 
     threshold = float(best["threshold"])
 

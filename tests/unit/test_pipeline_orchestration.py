@@ -45,8 +45,14 @@ def stubbed_pipeline(monkeypatch, tmp_path):
     evaluation = Mock(side_effect=lambda **kwargs: metrics(kwargs["dataset_name"]))
     training = Mock(
         return_value=(
-            model, preprocessor, features, features, features,
-            labels, labels, labels,
+            model,
+            preprocessor,
+            features,
+            features,
+            features,
+            labels,
+            labels,
+            labels,
         )
     )
     promotion = Mock(return_value={"status": "PROMOTED", "candidate_version": "9"})
@@ -57,14 +63,25 @@ def stubbed_pipeline(monkeypatch, tmp_path):
         "build_raw_input_example": Mock(return_value=features.iloc[[0]]),
         "clean_data": Mock(return_value=features),
         "validate_data": Mock(return_value=True),
-        "split_data": Mock(return_value=(
-            features, features, features, labels, labels, labels,
-        )),
+        "split_data": Mock(
+            return_value=(
+                features,
+                features,
+                features,
+                labels,
+                labels,
+                labels,
+            )
+        ),
         "create_preprocessor": Mock(return_value=preprocessor),
         "tune_model": Mock(return_value=({"n_estimators": 10}, 0.7)),
-        "evaluate_cv_stability": Mock(return_value={
-            "scoring": "recall", "mean": 0.7, "std": 0.02,
-        }),
+        "evaluate_cv_stability": Mock(
+            return_value={
+                "scoring": "recall",
+                "mean": 0.7,
+                "std": 0.02,
+            }
+        ),
         "train_model": training,
         "select_threshold": Mock(return_value=0.5),
         "evaluate_model": evaluation,

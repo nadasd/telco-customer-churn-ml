@@ -94,11 +94,9 @@ def tune_model(
         return scores.mean()
 
     study = optuna.create_study(
-    direction=optuna_config["direction"],
-    sampler=optuna.samplers.TPESampler(
-        seed=optuna_config["seed"]
+        direction=optuna_config["direction"],
+        sampler=optuna.samplers.TPESampler(seed=optuna_config["seed"]),
     )
-)
 
     study.optimize(objective, n_trials=n_trials)
 

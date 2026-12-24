@@ -20,19 +20,13 @@ def train_model(
     preprocessor = create_preprocessor(X_train)
 
     # 2. Fit preprocessing on TRAIN
-    X_train_processed = preprocessor.fit_transform(
-        X_train
-    )
+    X_train_processed = preprocessor.fit_transform(X_train)
 
     # 3. Transform VALIDATION
-    X_val_processed = preprocessor.transform(
-        X_val
-    )
+    X_val_processed = preprocessor.transform(X_val)
 
     # 4. Transform TEST
-    X_test_processed = preprocessor.transform(
-        X_test
-    )
+    X_test_processed = preprocessor.transform(X_test)
 
     # 5. Create model with Optuna's best parameters
     model = XGBClassifier(
@@ -44,10 +38,7 @@ def train_model(
     )
 
     # 6. Train only on TRAIN
-    model.fit(
-        X_train_processed,
-        y_train
-    )
+    model.fit(X_train_processed, y_train)
 
     return (
         model,
@@ -57,5 +48,5 @@ def train_model(
         X_test_processed,
         y_train,
         y_val,
-        y_test
+        y_test,
     )

@@ -15,7 +15,6 @@ def split_data(
     if min(train_fraction, validation_fraction, test_fraction) <= 0:
         raise ValueError("Split fractions must be positive.")
 
-
     # Separate features and target
     X = df.drop(columns=["churn"])
     y = df["churn"]
@@ -42,11 +41,4 @@ def split_data(
     print(f"Validation: {X_val.shape}")
     print(f"Test: {X_test.shape}")
 
-    return (
-        X_train,
-        X_val,
-        X_test,
-        y_train,
-        y_val,
-        y_test
-    )
+    return (X_train, X_val, X_test, y_train, y_val, y_test)

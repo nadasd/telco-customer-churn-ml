@@ -1,4 +1,3 @@
-
 def check_model_acceptance(
     validation_metrics: dict[str, float],
     acceptance_config: dict[str, float],
@@ -15,17 +14,10 @@ def check_model_acceptance(
 
     checks = {
         "precision": (
-            validation_metrics["precision"]
-            >= acceptance_config["minimum_precision"]
+            validation_metrics["precision"] >= acceptance_config["minimum_precision"]
         ),
-        "recall": (
-            validation_metrics["recall"]
-            >= acceptance_config["minimum_recall"]
-        ),
-        "f1": (
-            validation_metrics["f1"]
-            >= acceptance_config["minimum_f1"]
-        ),
+        "recall": (validation_metrics["recall"] >= acceptance_config["minimum_recall"]),
+        "f1": (validation_metrics["f1"] >= acceptance_config["minimum_f1"]),
         "generalization": (
             validation_metrics["f1_gap"]
             <= acceptance_config["maximum_f1_train_validation_gap"]

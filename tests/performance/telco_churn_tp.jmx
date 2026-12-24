@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Telco Churn - API Performance Testing">
+      <stringProp name="TestPlan.comments">Performance and load testing of the FastAPI churn prediction endpoint using the MLflow Champion model.</stringProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="TP - 20 users, 5s ramp-up, 10 iterations">
+        <intProp name="ThreadGroup.num_threads">20</intProp>
+        <intProp name="ThreadGroup.ramp_time">5</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">10</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Predict Churn API">
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">8000</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
+          <stringProp name="HTTPSampler.path">/predict</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+          <stringProp name="HTTPSampler.method">POST</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+            <collectionProp name="Arguments.arguments">
+              <elementProp name="" elementType="HTTPArgument">
+                <boolProp name="HTTPArgument.always_encode">false</boolProp>
+                <stringProp name="Argument.value">{&#xd;
+  &quot;gender&quot;: &quot;Female&quot;,&#xd;
+  &quot;SeniorCitizen&quot;: 0,&#xd;
+  &quot;Partner&quot;: &quot;Yes&quot;,&#xd;
+  &quot;Dependents&quot;: &quot;No&quot;,&#xd;
+  &quot;tenure&quot;: 12,&#xd;
+  &quot;PhoneService&quot;: &quot;Yes&quot;,&#xd;
+  &quot;MultipleLines&quot;: &quot;No&quot;,&#xd;
+  &quot;InternetService&quot;: &quot;Fiber optic&quot;,&#xd;
+  &quot;OnlineSecurity&quot;: &quot;No&quot;,&#xd;
+  &quot;OnlineBackup&quot;: &quot;Yes&quot;,&#xd;
+  &quot;DeviceProtection&quot;: &quot;No&quot;,&#xd;
+  &quot;TechSupport&quot;: &quot;No&quot;,&#xd;
+  &quot;StreamingTV&quot;: &quot;Yes&quot;,&#xd;
+  &quot;StreamingMovies&quot;: &quot;Yes&quot;,&#xd;
+  &quot;Contract&quot;: &quot;Month-to-month&quot;,&#xd;
+  &quot;PaperlessBilling&quot;: &quot;Yes&quot;,&#xd;
+  &quot;PaymentMethod&quot;: &quot;Electronic check&quot;,&#xd;
+  &quot;MonthlyCharges&quot;: 85.50,&#xd;
+  &quot;TotalCharges&quot;: 1026.00&#xd;
+}</stringProp>
+                <stringProp name="Argument.metadata">=</stringProp>
+              </elementProp>
+            </collectionProp>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP Header Manager">
+            <collectionProp name="HeaderManager.headers">
+              <elementProp name="" elementType="Header">
+                <stringProp name="Header.name">Content-Type</stringProp>
+                <stringProp name="Header.value">application/json</stringProp>
+              </elementProp>
+            </collectionProp>
+          </HeaderManager>
+          <hashTree/>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Response Assertion">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="49586">200</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message"></stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

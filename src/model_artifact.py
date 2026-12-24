@@ -24,24 +24,20 @@ DECISION_COLUMN = "churn_prediction"
 def build_raw_input_example(raw_df: pd.DataFrame) -> pd.DataFrame:
     """Return one API-shaped row with the 19 original feature names."""
 
-    feature_frame = raw_df.drop(
-        columns=["customerID", "Churn"],
-        errors="raise"
-    ).iloc[[0]].copy()
+    feature_frame = (
+        raw_df.drop(columns=["customerID", "Churn"], errors="raise").iloc[[0]].copy()
+    )
 
     # The API contract exposes TotalCharges as a number. Blank values remain
     # governed by the existing clean_data implementation used by the model.
     feature_frame["TotalCharges"] = pd.to_numeric(
-        feature_frame["TotalCharges"],
-        errors="coerce"
+        feature_frame["TotalCharges"], errors="coerce"
     ).fillna(0.0)
 
     return feature_frame.reset_index(drop=True)
 
 
-def build_raw_feature_schema(
-    input_example: pd.DataFrame
-) -> list[dict[str, str]]:
+def build_raw_feature_schema(input_example: pd.DataFrame) -> list[dict[str, str]]:
     """Capture the ordered raw feature contract in JSON-safe form."""
 
     return [
@@ -66,11 +62,13 @@ def build_serving_pipeline(
     )
     cleaner.fit(raw_input_example)
 
-    return Pipeline([
-        ("cleaner", cleaner),
-        ("preprocessor", preprocessor),
-        ("classifier", classifier),
-    ])
+    return Pipeline(
+        [
+            ("cleaner", cleaner),
+            ("preprocessor", preprocessor),
+            ("classifier", classifier),
+        ]
+    )
 
 
 class TelcoChurnArtifact(mlflow.pyfunc.PythonModel):
@@ -98,9 +96,7 @@ class TelcoChurnArtifact(mlflow.pyfunc.PythonModel):
 
         expected = self.raw_feature_names
         missing = [name for name in expected if name not in model_input.columns]
-        unexpected = [
-            name for name in model_input.columns if name not in expected
-        ]
+        unexpected = [name for name in model_input.columns if name not in expected]
 
         if missing or unexpected:
             raise ValueError(
@@ -123,10 +119,12 @@ class TelcoChurnArtifact(mlflow.pyfunc.PythonModel):
         probabilities = self.pipeline.predict_proba(ordered_input)[:, 1]
         decisions = (probabilities >= self.threshold).astype("int64")
 
-        return pd.DataFrame({
-            PROBABILITY_COLUMN: probabilities.astype("float64"),
-            DECISION_COLUMN: decisions,
-        })
+        return pd.DataFrame(
+            {
+                PROBABILITY_COLUMN: probabilities.astype("float64"),
+                DECISION_COLUMN: decisions,
+            }
+        )
 
 
 def build_artifact_metadata(
@@ -147,12 +145,10 @@ def build_artifact_metadata(
         "decision_threshold": float(threshold),
         "raw_feature_schema": raw_feature_schema,
         "model_parameters": {
-            key: _to_builtin(value)
-            for key, value in model_parameters.items()
+            key: _to_builtin(value) for key, value in model_parameters.items()
         },
         "test_metrics": {
-            key: _to_builtin(value)
-            for key, value in test_metrics.items()
+            key: _to_builtin(value) for key, value in test_metrics.items()
         },
         "runtime_versions": {
             "python": platform.python_version(),

@@ -99,55 +99,37 @@ def validate_data(df):
     # --------------------------------------------------
 
     try:
-        data_source = context.data_sources.get(
-            "telco_data_source"
-        )
+        data_source = context.data_sources.get("telco_data_source")
     except KeyError as exc:
         if exc.args != ("Could not find a datasource named 'telco_data_source'",):
             raise
-        data_source = context.data_sources.add_pandas(
-            name="telco_data_source"
-        )
+        data_source = context.data_sources.add_pandas(name="telco_data_source")
 
     # --------------------------------------------------
     # Data asset
     # --------------------------------------------------
 
     try:
-        data_asset = data_source.get_asset(
-            "telco_data"
-        )
+        data_asset = data_source.get_asset("telco_data")
     except LookupError as exc:
         if not exc.args or not exc.args[0].startswith('"telco_data" not found.'):
             raise
-        data_asset = data_source.add_dataframe_asset(
-            name="telco_data"
-        )
+        data_asset = data_source.add_dataframe_asset(name="telco_data")
 
     # --------------------------------------------------
     # Batch definition
     # --------------------------------------------------
 
     try:
-        batch_definition = (
-            data_asset.get_batch_definition(
-                "telco_batch"
-            )
-        )
+        batch_definition = data_asset.get_batch_definition("telco_batch")
     except KeyError as exc:
         if exc.args != ("BatchDefinition telco_batch not found",):
             raise
-        batch_definition = (
-            data_asset.add_batch_definition_whole_dataframe(
-                "telco_batch"
-            )
+        batch_definition = data_asset.add_batch_definition_whole_dataframe(
+            "telco_batch"
         )
 
-    batch = batch_definition.get_batch(
-        batch_parameters={
-            "dataframe": df
-        }
-    )
+    batch = batch_definition.get_batch(batch_parameters={"dataframe": df})
 
     # --------------------------------------------------
     # Expectations
@@ -157,65 +139,48 @@ def validate_data(df):
 
     # All expected cleaned columns must exist
     for column in REQUIRED_COLUMNS:
-        expectations.append(
-            gx.expectations.ExpectColumnToExist(
-                column=column
-            )
-        )
+        expectations.append(gx.expectations.ExpectColumnToExist(column=column))
 
     # No missing values in the canonical cleaned dataset
     for column in REQUIRED_COLUMNS:
         expectations.append(
-            gx.expectations.ExpectColumnValuesToNotBeNull(
-                column=column
-            )
+            gx.expectations.ExpectColumnValuesToNotBeNull(column=column)
         )
 
     # Allowed categorical values
     for column, values in CATEGORICAL_VALUE_SETS.items():
         expectations.append(
-            gx.expectations.ExpectColumnValuesToBeInSet(
-                column=column,
-                value_set=values
-            )
+            gx.expectations.ExpectColumnValuesToBeInSet(column=column, value_set=values)
         )
 
     # Senior citizen
     expectations.append(
         gx.expectations.ExpectColumnValuesToBeInSet(
-            column="seniorcitizen",
-            value_set=[0, 1]
+            column="seniorcitizen", value_set=[0, 1]
         )
     )
 
     # Target
     expectations.append(
-        gx.expectations.ExpectColumnValuesToBeInSet(
-            column="churn",
-            value_set=[0, 1]
-        )
+        gx.expectations.ExpectColumnValuesToBeInSet(column="churn", value_set=[0, 1])
     )
 
     # Numeric ranges
     expectations.append(
         gx.expectations.ExpectColumnValuesToBeBetween(
-            column="tenure",
-            min_value=0,
-            max_value=72
+            column="tenure", min_value=0, max_value=72
         )
     )
 
     expectations.append(
         gx.expectations.ExpectColumnValuesToBeBetween(
-            column="monthlycharges",
-            min_value=0
+            column="monthlycharges", min_value=0
         )
     )
 
     expectations.append(
         gx.expectations.ExpectColumnValuesToBeBetween(
-            column="totalcharges",
-            min_value=0
+            column="totalcharges", min_value=0
         )
     )
 
@@ -229,9 +194,7 @@ def validate_data(df):
         result = batch.validate(expectation)
 
         if not result["success"]:
-            failed_expectations.append(
-                type(expectation).__name__
-            )
+            failed_expectations.append(type(expectation).__name__)
 
     # --------------------------------------------------
     # Results
@@ -241,10 +204,7 @@ def validate_data(df):
     failed_checks = len(failed_expectations)
     passed_checks = total_checks - failed_checks
 
-    print(
-        f"Validation: "
-        f"{passed_checks}/{total_checks} checks passed."
-    )
+    print(f"Validation: {passed_checks}/{total_checks} checks passed.")
 
     if failed_checks == 0:
         print("Data validation PASSED.")

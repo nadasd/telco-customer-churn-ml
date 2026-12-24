@@ -78,10 +78,7 @@ def predict_churn(
         raise gr.Error(f"Prediction API unavailable: {exc}")
 
 
-with gr.Blocks(
-    title="Telco Customer Churn Predictor"
-) as demo:
-
+with gr.Blocks(title="Telco Customer Churn Predictor") as demo:
     gr.Markdown(
         """
         # Telco Customer Churn Predictor
@@ -91,9 +88,7 @@ with gr.Blocks(
     )
 
     with gr.Row():
-
         with gr.Column():
-
             gender = gr.Dropdown(
                 ["Female", "Male"],
                 value="Female",
@@ -157,7 +152,6 @@ with gr.Blocks(
             )
 
         with gr.Column():
-
             device_protection = gr.Dropdown(
                 ["Yes", "No", "No internet service"],
                 value="No",
@@ -221,7 +215,6 @@ with gr.Blocks(
     )
 
     with gr.Row():
-
         churn_probability = gr.Textbox(
             label="Churn Probability",
             interactive=False,
