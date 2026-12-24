@@ -1,5 +1,6 @@
 # One-time bootstrap. Subsequent releases update only the image through OIDC.
 param(
+    [Parameter(Mandatory)][ValidatePattern('^telco-churn-[a-z0-9-]+$')][string]$Package,
     [Parameter(Mandatory)][ValidatePattern('^sha256:[a-f0-9]{64}$')][string]$Digest,
     [Parameter(Mandatory)][SecureString]$PullToken
 )
@@ -44,7 +45,7 @@ $body = @{
         template = @{
             containers = @(@{
                 name = 'api'
-                image = "ghcr.io/nadasd/telco-churn-aca-1364922137@$Digest"
+                image = "ghcr.io/nadasd/${Package}@$Digest"
                 resources = @{ cpu = 0.5; memory = '1Gi' }
                 env = $settings
                 probes = $probes

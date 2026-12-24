@@ -26,7 +26,7 @@ jobs:
     outputs:
       image: ${{ steps.publish.outputs.image }}
     env:
-      IMAGE: ghcr.io/nadasd/telco-churn-aca-1364922137
+      IMAGE: ghcr.io/nadasd/${{ vars.TELCO_PRIVATE_PACKAGE }}
       TRAINING_RUN: ${{ inputs.training_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -40,17 +40,24 @@ jobs:
         run: |
           python -m pip install PyYAML==6.0.3
           python deploy/package.py transfer release "$GITHUB_SHA" "$TRAINING_RUN"
-          docker build -t "$IMAGE:$GITHUB_SHA" release
+          docker build --provenance=false -t "$IMAGE:$GITHUB_SHA" release
           docker run -d --name check --cpus 0.5 --memory 1g \
             -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e MKL_NUM_THREADS=1 "$IMAGE:$GITHUB_SHA"
           docker exec -i check python - http://localhost:8000 < deploy/verify.py
       - name: Push private GHCR image and record its digest
         id: publish
         env:
-          TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          package="users/nadasd/packages/container/${IMAGE##*/}"
+          [[ "${IMAGE##*/}" =~ ^telco-churn-[a-z0-9-]+$ ]]
+          test "$(gh api "$package" --jq .visibility)" = private || {
+            echo "::error::A pre-existing private package with Actions access is required."
+            exit 1
+          }
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$GITHUB_SHA"
+          test "$(gh api "$package" --jq .visibility)" = private
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
           [[ "$digest" == "$IMAGE"@sha256:* ]]
           echo "image=$digest" >> "$GITHUB_OUTPUT"
